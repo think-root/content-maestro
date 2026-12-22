@@ -9,6 +9,8 @@ type PromptSettings struct {
 	Content             string    `json:"content"`
 	Model               string    `json:"model"`
 	LlmOutputLanguage   string    `json:"llm_output_language"`
+	// ReasoningEffort is empty when the provider default should apply.
+	ReasoningEffort     string    `json:"reasoning_effort"`
 	UpdatedAt           time.Time `json:"updated_at"`
 }
 
@@ -19,4 +21,5 @@ type UpdatePromptSettingsRequest struct {
 	Content             *string  `json:"content,omitempty"`
 	Model               *string  `json:"model,omitempty"`
 	LlmOutputLanguage   *string  `json:"llm_output_language,omitempty"`
+	ReasoningEffort     *string  `json:"reasoning_effort,omitempty"`
 }

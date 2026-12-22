@@ -2,6 +2,8 @@ package store
 
 import (
 	"content-maestro/internal/models"
+	"database/sql"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -328,6 +330,7 @@ func TestSQLiteStore_GetPromptSettings(t *testing.T) {
 	assert.Equal(t, 0.2, settings.Temperature)
 	assert.Equal(t, "openai/gpt-4o-mini-search-preview", settings.Model)
 	assert.Equal(t, "en,uk", settings.LlmOutputLanguage)
+	assert.Empty(t, settings.ReasoningEffort)
 }
 
 func TestSQLiteStore_UpdatePromptSettings(t *testing.T) {
@@ -349,6 +352,75 @@ func TestSQLiteStore_UpdatePromptSettings(t *testing.T) {
 	assert.Equal(t, "anthropic", settings.LlmProvider)
 	assert.Equal(t, 0.5, settings.Temperature)
 	assert.True(t, settings.UseDirectURL)
+}
+
+func TestSQLiteStore_UpdatePromptSettings_ReasoningEffort(t *testing.T) {
+	store := setupTestStore(t)
+	defer store.Close()
+
+	effort := "low"
+	require.NoError(t, store.UpdatePromptSettings(&models.UpdatePromptSettingsRequest{ReasoningEffort: &effort}))
+
+	// A partial update of another field must not touch the effort
+	temperature := 0.7
+	require.NoError(t, store.UpdatePromptSettings(&models.UpdatePromptSettingsRequest{Temperature: &temperature}))
+
+	settings, err := store.GetPromptSettings()
+	require.NoError(t, err)
+	assert.Equal(t, "low", settings.ReasoningEffort)
+	assert.Equal(t, 0.7, settings.Temperature)
+
+	providerDefault := ""
+	require.NoError(t, store.UpdatePromptSettings(&models.UpdatePromptSettingsRequest{ReasoningEffort: &providerDefault}))
+
+	settings, err = store.GetPromptSettings()
+	require.NoError(t, err)
+	assert.Empty(t, settings.ReasoningEffort)
+}
+
+func TestNewSQLiteStore_AddsReasoningEffortToExistingPrompt(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "legacy.db")
+
+	db, err := sql.Open("sqlite", "file:"+path)
+	require.NoError(t, err)
+	_, err = db.Exec(`
+		CREATE TABLE prompt (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			use_direct_url INTEGER NOT NULL DEFAULT 1,
+			llm_provider TEXT NOT NULL DEFAULT 'openrouter',
+			temperature REAL NOT NULL DEFAULT 0.2,
+			content TEXT NOT NULL,
+			model TEXT NOT NULL DEFAULT 'openai/gpt-4o-mini-search-preview',
+			llm_output_language TEXT NOT NULL DEFAULT 'en,uk',
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+		);
+		INSERT INTO prompt (use_direct_url, temperature, content, model) VALUES (0, 0.1, 'custom prompt', 'custom/model')`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	store, err := NewSQLiteStore(path)
+	require.NoError(t, err)
+
+	settings, err := store.GetPromptSettings()
+	require.NoError(t, err)
+	assert.Empty(t, settings.ReasoningEffort)
+	assert.Equal(t, "custom prompt", settings.Content)
+	assert.Equal(t, "custom/model", settings.Model)
+	assert.Equal(t, 0.1, settings.Temperature)
+	assert.False(t, settings.UseDirectURL)
+
+	effort := "high"
+	require.NoError(t, store.UpdatePromptSettings(&models.UpdatePromptSettingsRequest{ReasoningEffort: &effort}))
+	require.NoError(t, store.Close())
+
+	// Reopening must not run the migration again or lose the saved value
+	store, err = NewSQLiteStore(path)
+	require.NoError(t, err)
+	defer store.Close()
+
+	settings, err = store.GetPromptSettings()
+	require.NoError(t, err)
+	assert.Equal(t, "high", settings.ReasoningEffort)
 }
 
 func TestSQLiteStore_HasMigrationFlag(t *testing.T) {

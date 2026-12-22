@@ -139,10 +139,15 @@ func createTablesIfNotExist(db *sql.DB) error {
 			content TEXT NOT NULL,
 			model TEXT NOT NULL DEFAULT 'openai/gpt-4o-mini-search-preview',
 			llm_output_language TEXT NOT NULL DEFAULT 'en,uk',
+			reasoning_effort TEXT NOT NULL DEFAULT '',
 			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 		)`)
 	if err != nil {
 		return fmt.Errorf("failed to create prompt table: %v", err)
+	}
+
+	if err := migratePromptReasoningEffort(db); err != nil {
+		return fmt.Errorf("failed to migrate prompt reasoning_effort: %v", err)
 	}
 
 	_, err = db.Exec(`
@@ -241,8 +246,25 @@ func migrateCollectSettingsSchema(db *sql.DB) error {
 	return nil
 }
 
+func migratePromptReasoningEffort(db *sql.DB) error {
+	columns, err := tableColumns(db, "prompt")
+	if err != nil {
+		return err
+	}
+
+	if columns["reasoning_effort"] {
+		return nil
+	}
+
+	if _, err := db.Exec("ALTER TABLE prompt ADD COLUMN reasoning_effort TEXT NOT NULL DEFAULT ''"); err != nil {
+		return fmt.Errorf("failed to add reasoning_effort column: %v", err)
+	}
+
+	return nil
+}
+
 func migrateCronHistorySuccessToStatus(db *sql.DB) error {
-	columns, err := cronHistoryColumns(db)
+	columns, err := tableColumns(db, "cron_history")
 	if err != nil {
 		return err
 	}
@@ -259,7 +281,7 @@ func migrateCronHistorySuccessToStatus(db *sql.DB) error {
 }
 
 func migrateCronHistoryDetails(db *sql.DB) error {
-	columns, err := cronHistoryColumns(db)
+	columns, err := tableColumns(db, "cron_history")
 	if err != nil {
 		return err
 	}
@@ -275,8 +297,8 @@ func migrateCronHistoryDetails(db *sql.DB) error {
 	return nil
 }
 
-func cronHistoryColumns(db *sql.DB) (map[string]bool, error) {
-	rows, err := db.Query("PRAGMA table_info(cron_history)")
+func tableColumns(db *sql.DB, table string) (map[string]bool, error) {
+	rows, err := db.Query("PRAGMA table_info(" + table + ")")
 	if err != nil {
 		return nil, fmt.Errorf("failed to query table info: %v", err)
 	}
@@ -576,10 +598,10 @@ func (s *SQLiteStore) GetPromptSettings() (*models.PromptSettings, error) {
 	var settings models.PromptSettings
 	var useDirectURL int
 	err := s.db.QueryRow(`
-		SELECT use_direct_url, llm_provider, temperature, content, model, llm_output_language, updated_at
+		SELECT use_direct_url, llm_provider, temperature, content, model, llm_output_language, reasoning_effort, updated_at
 		FROM prompt
 		WHERE id = 1
-	`).Scan(&useDirectURL, &settings.LlmProvider, &settings.Temperature, &settings.Content, &settings.Model, &settings.LlmOutputLanguage, &settings.UpdatedAt)
+	`).Scan(&useDirectURL, &settings.LlmProvider, &settings.Temperature, &settings.Content, &settings.Model, &settings.LlmOutputLanguage, &settings.ReasoningEffort, &settings.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -619,6 +641,11 @@ func (s *SQLiteStore) UpdatePromptSettings(settings *models.UpdatePromptSettings
 	if settings.LlmOutputLanguage != nil {
 		query += ", llm_output_language = ?"
 		args = append(args, *settings.LlmOutputLanguage)
+	}
+
+	if settings.ReasoningEffort != nil {
+		query += ", reasoning_effort = ?"
+		args = append(args, *settings.ReasoningEffort)
 	}
 
 	query += " WHERE id = 1"

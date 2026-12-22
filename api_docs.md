@@ -242,6 +242,7 @@ curl -H "Authorization: Bearer <API_TOKEN>" \
   "temperature": 0.1,
   "model": "openai/gpt-4o-mini-search-preview",
   "content": "You are a helpful AI assistant that generates engaging content about software repositories.",
+  "reasoning_effort": "",
   "updated_at": "2024-03-15T10:00:00Z"
 }
 ```
@@ -279,6 +280,7 @@ curl -X PUT \
 | `temperature`    | float   | No       | Controls randomness in AI responses (0.0-2.0)                                           |
 | `model`          | string  | No       | The AI model to use for content generation                                              |
 | `content`        | string  | No       | The prompt content/template for AI generation                                           |
+| `reasoning_effort` | string  | No       | LLM reasoning effort: `minimal`, `low`, `medium`, `high`, `xhigh`. Empty string = provider default (not sent). Supported values depend on the model |
 
 **Request Example:**
 
@@ -288,7 +290,8 @@ curl -X PUT \
   "llm_provider": "openrouter",
   "temperature": 0.1,
   "model": "openai/gpt-4o-mini",
-  "content": "You are an expert technical writer specializing in open-source projects."
+  "content": "You are an expert technical writer specializing in open-source projects.",
+  "reasoning_effort": "low"
 }
 ```
 

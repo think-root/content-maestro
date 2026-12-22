@@ -10,6 +10,8 @@ import (
 
 var validLlmProviders = []string{"openrouter", "openai", "mistral_api", "mistral_agent"}
 
+var validReasoningEfforts = []string{"minimal", "low", "medium", "high", "xhigh"}
+
 func ValidatePromptSettings(settings *models.UpdatePromptSettingsRequest) error {
 	if settings.Temperature != nil {
 		if *settings.Temperature < 0.0 || *settings.Temperature > 2.0 {
@@ -21,6 +23,13 @@ func ValidatePromptSettings(settings *models.UpdatePromptSettingsRequest) error 
 		valid := slices.Contains(validLlmProviders, *settings.LlmProvider)
 		if !valid {
 			return errors.New("invalid llm_provider")
+		}
+	}
+
+	// An empty value is allowed: it resets to the provider default.
+	if settings.ReasoningEffort != nil && *settings.ReasoningEffort != "" {
+		if !slices.Contains(validReasoningEfforts, *settings.ReasoningEffort) {
+			return errors.New("reasoning_effort must be empty or one of: " + strings.Join(validReasoningEfforts, ", "))
 		}
 	}
 
