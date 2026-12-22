@@ -2,6 +2,7 @@ package schedule
 
 import (
 	"bytes"
+	"content-maestro/internal/models"
 	"content-maestro/internal/notification"
 	"content-maestro/internal/store"
 	"encoding/json"
@@ -16,24 +17,50 @@ import (
 	"github.com/go-co-op/gocron"
 )
 
+type llmMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+type llmConfig struct {
+	Model       string  `json:"model"`
+	Temperature float64 `json:"temperature"`
+	// Omitted when empty so the provider default applies.
+	ReasoningEffort string       `json:"reasoning_effort,omitempty"`
+	Messages        []llmMessage `json:"messages"`
+}
+
 type generateRequest struct {
-	MaxRepos           int    `json:"max_repos"`
-	Resource           string `json:"resource"`
-	Since              string `json:"since"`
-	SpokenLanguageCode string `json:"spoken_language_code"`
-	Period             string `json:"period"`
-	Language           string `json:"language"`
-	UseDirectURL       bool   `json:"use_direct_url"`
-	LlmProvider        string `json:"llm_provider"`
-	LlmOutputLanguage  string `json:"llm_output_language"`
-	LlmConfig          struct {
-		Model       string  `json:"model"`
-		Temperature float64 `json:"temperature"`
-		Messages    []struct {
-			Role    string `json:"role"`
-			Content string `json:"content"`
-		} `json:"messages"`
-	} `json:"llm_config"`
+	MaxRepos           int       `json:"max_repos"`
+	Resource           string    `json:"resource"`
+	Since              string    `json:"since"`
+	SpokenLanguageCode string    `json:"spoken_language_code"`
+	Period             string    `json:"period"`
+	Language           string    `json:"language"`
+	UseDirectURL       bool      `json:"use_direct_url"`
+	LlmProvider        string    `json:"llm_provider"`
+	LlmOutputLanguage  string    `json:"llm_output_language"`
+	LlmConfig          llmConfig `json:"llm_config"`
+}
+
+func newGenerateRequest(settings *store.CollectSettings, prompt *models.PromptSettings) generateRequest {
+	return generateRequest{
+		MaxRepos:           settings.MaxRepos,
+		Resource:           settings.Resource,
+		Since:              settings.Since,
+		SpokenLanguageCode: settings.SpokenLanguageCode,
+		Period:             settings.Period,
+		Language:           settings.Language,
+		UseDirectURL:       prompt.UseDirectURL,
+		LlmProvider:        prompt.LlmProvider,
+		LlmOutputLanguage:  prompt.LlmOutputLanguage,
+		LlmConfig: llmConfig{
+			Model:           prompt.Model,
+			Temperature:     prompt.Temperature,
+			ReasoningEffort: prompt.ReasoningEffort,
+			Messages:        []llmMessage{{Role: "system", Content: prompt.Content}},
+		},
+	}
 }
 
 type generateResponse struct {
@@ -141,37 +168,7 @@ func CollectJob(s *gocron.Scheduler, store store.StoreInterface) {
 		return
 	}
 
-	payload := generateRequest{
-		MaxRepos:           settings.MaxRepos,
-		Resource:           settings.Resource,
-		Since:              settings.Since,
-		SpokenLanguageCode: settings.SpokenLanguageCode,
-		Period:             settings.Period,
-		Language:           settings.Language,
-		UseDirectURL:       promptSettings.UseDirectURL,
-		LlmProvider:        promptSettings.LlmProvider,
-		LlmOutputLanguage:  promptSettings.LlmOutputLanguage,
-		LlmConfig: struct {
-			Model       string  `json:"model"`
-			Temperature float64 `json:"temperature"`
-			Messages    []struct {
-				Role    string `json:"role"`
-				Content string `json:"content"`
-			} `json:"messages"`
-		}{
-			Model:       promptSettings.Model,
-			Temperature: promptSettings.Temperature,
-			Messages: []struct {
-				Role    string `json:"role"`
-				Content string `json:"content"`
-			}{
-				{
-					Role:    "system",
-					Content: promptSettings.Content,
-				},
-			},
-		},
-	}
+	payload := newGenerateRequest(settings, promptSettings)
 
 	jsonData, err := json.Marshal(payload)
 	if err != nil {
