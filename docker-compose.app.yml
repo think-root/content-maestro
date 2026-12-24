@@ -2,6 +2,8 @@ services:
   content-maestro:
     container_name: content-maestro
     restart: unless-stopped
+    # The app gives a running publication 120 seconds to finish
+    stop_grace_period: 130s
     user: "1000:1000"
     image: content-maestro:latest
     build:
