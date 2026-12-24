@@ -15,16 +15,16 @@
 
 ## Description
 
-Helper app for [content-alchemist](https://github.com/think-root/content-alchemist) that manages content like a skilled maestro. Essentially, it makes scheduled requests to various integrations (such as [telegram-connector](https://github.com/think-root/telegram-connector) or [x-connector](https://github.com/think-root/x-connector)) using a convenient [config](internal/api/apis-config.yml). It also prepares posts for publication by generating images with information about the repository using [socialify](https://github.com/wei/socialify) and makes scheduled requests to the API method of [content-alchemist](https://github.com/think-root/content-alchemist), which [automatically generates](https://github.com/think-root/content-alchemist?tab=readme-ov-file#apiauto-generate) new posts.
+Helper app for [content-alchemist](https://github.com/think-root/content-alchemist) that manages content like a skilled maestro. Essentially, it makes scheduled requests to various integrations (such as [telegram-connector](https://github.com/think-root/telegram-connector) or [x-connector](https://github.com/think-root/x-connector)) using [configurations](#external-apis-integration) stored in the database. It also prepares posts for publication by generating images with information about the repository using [socialify](https://github.com/wei/socialify) and makes scheduled requests to the API method of [content-alchemist](https://github.com/think-root/content-alchemist), which [automatically generates](https://github.com/think-root/content-alchemist/blob/main/API.md#apiauto-generate) new posts.
 
 ### SQLite Migration (v3.0.0+)
 
-Starting from version **3.0.0**, the application migrated from PostgreSQL to **SQLite** for simpler deployment and reduced infrastructure requirements. The migration is handled automatically by [`internal/store/migration.go`](internal/store/migration.go) — on startup, the app detects if a PostgreSQL instance is available and seamlessly migrates all data (cron settings, history, collect settings, prompt configuration) to the local SQLite database. Once migration completes, a flag is set to prevent re-migration on subsequent restarts. No manual intervention required — just deploy and the app takes care of the rest.
+Starting from version **3.0.0**, the application migrated from PostgreSQL to **SQLite** for simpler deployment and reduced infrastructure requirements. The migration is handled automatically by [`internal/store/migration.go`](internal/store/migration.go) — on startup, if the `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` variables are set and that PostgreSQL instance is available, the app seamlessly migrates all data (cron settings, history, collect settings, prompt configuration) to the local SQLite database. Once migration completes, a flag is set to prevent re-migration on subsequent restarts. Keep these variables in `.env` for the first run; without them the app starts with an empty SQLite database.
 
 ### Technology Stack
 
 - Go 1.24
-- SQLite 3.24
+- SQLite (embedded, [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite))
 
 ## Install
 
@@ -59,14 +59,16 @@ Create a **.env** file in the app root directory:
 | CONTENT_ALCHEMIST_TIMEOUT | No (default: 300s collect / 30s repo) | Timeout in seconds for content-alchemist calls. |
 | TWITTER_URL               | Yes (enabled by default)     | URL of the Twitter/X connector server. |
 | TWITTER_API_KEY           | Yes (enabled by default)     | API key header for the Twitter/X connector. |
-| TELEGRAM_SERVER_URL       | Yes (enabled by default)     | URL of the Telegram connector server. |
-| TELEGRAM_SERVER_TOKEN     | Yes (enabled by default)     | API key header for the Telegram connector. |
+| TELEGRAM_SERVER_URL       | Only if enabling Telegram    | URL of the Telegram connector server (disabled by default). |
+| TELEGRAM_SERVER_TOKEN     | Only if enabling Telegram    | API key header for the Telegram connector. |
 | BLUESKY_URL               | Yes (enabled by default)     | URL of the Bluesky connector server. |
 | BLUESKY_SERVER_KEY        | Yes (enabled by default)     | API key header for the Bluesky connector. |
-| WAPP_SERVER_URL           | Only if enabling WhatsApp    | URL of the WhatsApp connector server (disabled by default in `apis-config.yml`). |
+| THREADS_URL               | Yes (enabled by default)     | URL of the Threads connector server. |
+| THREADS_API_KEY           | Yes (enabled by default)     | API key header for the Threads connector. |
+| WAPP_SERVER_URL           | Only if enabling WhatsApp    | URL of the WhatsApp connector server (disabled by default). |
 | WAPP_TOKEN                | Only if enabling WhatsApp    | API key for the WhatsApp connector. |
 | WAPP_JID                  | Only if enabling WhatsApp    | Target WhatsApp chat/channel JID for `/wapp/send-message`. |
-| PUBLIC_URL                | Yes (for Threads)            | Base URL (e.g., https://yourdomain.com) for serving images to external APIs. |
+| PUBLIC_URL                | Only for images in `json` integrations | Base URL (e.g., https://yourdomain.com) from which integrations such as Threads download images. Needed when `socialify_image` is enabled for them. |
 | PUSHOVER_USER_KEY         | No                           | Pushover user/group key for push notifications on cron failures. |
 | PUSHOVER_API_TOKEN        | No                           | Pushover application API token for push notifications on cron failures. |
 
@@ -78,6 +80,8 @@ go run ./cmd/main.go
 
 The API will be accessible at `http://localhost:8080` (or the port specified in `API_PORT`).
 
+After the first start both cron jobs, `collect` and `message`, are disabled. Enable them through the [API](api_docs.md).
+
 ### Building (optional)
 
 ```bash
@@ -87,11 +91,11 @@ go build -o content-maestro ./cmd/main.go
 
 ## Pushover Notifications (Optional)
 
-Content Maestro can send push notifications via [Pushover](https://pushover.net/api) when a cron job (`collect` or `message`) finishes with a **Failed** or **Partial** status. This feature is entirely opt-in — set both `PUSHOVER_USER_KEY` and `PUSHOVER_API_TOKEN` in your `.env` file to enable it. If either variable is missing or empty, notifications are silently skipped.
+Content Maestro can send push notifications via [Pushover](https://pushover.net/api) when the `message` cron job finishes with a **Failed** or **Partial** status, or the `collect` job finishes with **Failed**. A partial `collect` is normal and is not reported. This feature is entirely opt-in — set both `PUSHOVER_USER_KEY` and `PUSHOVER_API_TOKEN` in your `.env` file to enable it. If either variable is missing or empty, notifications are silently skipped.
 
 ## External APIs Integration
 
-Content Maestro integrates with various external platforms (Twitter/X, Telegram, Bluesky, WhatsApp). API configurations are now managed through the REST API endpoints, stored in the SQLite database.
+Content Maestro integrates with various external platforms (Twitter/X, Bluesky, Threads, Telegram, WhatsApp). API configurations are now managed through the REST API endpoints, stored in the SQLite database.
 
 ### Managing API Configurations
 
@@ -134,4 +138,4 @@ Content Maestro exposes its own REST API for managing jobs, schedules, and setti
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the BSD 2-Clause License - see the [LICENSE](LICENSE) file for details.
