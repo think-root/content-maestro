@@ -8,9 +8,13 @@ import (
 	"content-maestro/internal/schedule"
 	"content-maestro/internal/server"
 	"content-maestro/internal/store"
+	"context"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
 
 	"github.com/go-co-op/gocron"
 	"github.com/joho/godotenv"
@@ -124,8 +128,23 @@ func main() {
 		port = "8080"
 	}
 
-	log.Debugf("Server starting on port %s", port)
-	if err := http.ListenAndServe(":"+port, mux); err != nil {
+	// Docker sends SIGTERM to stop the container
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	ln, err := net.Listen("tcp", ":"+port)
+	if err != nil {
 		log.Errorf("Error starting server: %v", err)
+		return
 	}
+	log.Debugf("Server starting on port %s", port)
+	stopJobs := func() {
+		log.Debug("Shutting down, waiting for the running jobs and requests")
+		server.StopSchedulers(schedulers)
+	}
+	if err := server.Serve(ctx, ln, mux, stopJobs, server.ShutdownTimeout); err != nil {
+		log.Errorf("Server stopped with an error: %v", err)
+		return
+	}
+	log.Debug("Server stopped")
 }
