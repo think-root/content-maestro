@@ -18,6 +18,12 @@ services:
       - "${API_PORT:-8080}:${API_PORT:-8080}"
     volumes:
       - ~/sqlite_db:/sqlite_db
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:$${API_PORT:-8080}/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
     networks:
       - think-root-network
 

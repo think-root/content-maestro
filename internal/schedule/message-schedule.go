@@ -50,16 +50,16 @@ func MessageJob(s *gocron.Scheduler, store store.StoreInterface) {
 	defer func() {
 		if r := recover(); r != nil {
 			panicMessage := fmt.Sprintf("Panic occurred: %v. %s", r, logMessage)
-			log.Error("Message job panic: %v", r)
+			log.Errorf("Message job panic: %v", r)
 			if err := store.LogCronExecutionDetails("message", 0, panicMessage, runDetails()); err != nil {
-				log.Error("Failed to log panic execution: %v", err)
+				log.Errorf("Failed to log panic execution: %v", err)
 			}
 			notification.NotifyCronResult("message", 0, panicMessage)
 			panic(r)
 		}
 
 		if err := store.LogCronExecutionDetails("message", status, logMessage, runDetails()); err != nil {
-			log.Error("Failed to log cron execution: %v", err)
+			log.Errorf("Failed to log cron execution: %v", err)
 		}
 		notification.NotifyCronResult("message", status, logMessage)
 	}()
@@ -95,7 +95,7 @@ func MessageJob(s *gocron.Scheduler, store store.StoreInterface) {
 
 			repo, err := repository.GetRepository(1, false, "ASC", "publication_queue", textLanguage)
 			if err != nil {
-				log.Error("Error getting repository for language %s: %v", textLanguage, err)
+				log.Errorf("Error getting repository for language %s: %v", textLanguage, err)
 				continue
 			}
 
@@ -115,7 +115,7 @@ func MessageJob(s *gocron.Scheduler, store store.StoreInterface) {
 				log.Error(err)
 				err := utils.CopyFile("./assets/banner.jpg", image_name)
 				if err != nil {
-					log.Error("Failed to copy file: %v", err)
+					log.Errorf("Failed to copy file: %v", err)
 					status = 0
 					logMessage = fmt.Sprintf("Failed to copy fallback banner file: %v", err)
 					return
@@ -137,7 +137,7 @@ func MessageJob(s *gocron.Scheduler, store store.StoreInterface) {
 
 		repo, err := repository.GetRepository(1, false, "ASC", "publication_queue", textLanguage)
 		if err != nil {
-			log.Error("Error getting repository for %s API with language %s: %v", apiName, textLanguage, err)
+			log.Errorf("Error getting repository for %s API with language %s: %v", apiName, textLanguage, err)
 			failedAPIs = append(failedAPIs, apiName)
 			errorMessages = append(errorMessages, fmt.Sprintf("%s API error (language %s): %v", apiName, textLanguage, err))
 			continue
@@ -162,7 +162,7 @@ func MessageJob(s *gocron.Scheduler, store store.StoreInterface) {
 		for {
 			statusCode, err := repository.ValidateRepositoryURL(item.URL)
 			if err != nil {
-				log.Error("Error validating repository URL %s: %v", item.URL, err)
+				log.Errorf("Error validating repository URL %s: %v", item.URL, err)
 				break
 			}
 
@@ -174,12 +174,12 @@ func MessageJob(s *gocron.Scheduler, store store.StoreInterface) {
 			log.Debugf("Repository %s returned status %d, deleting and getting next", item.URL, statusCode)
 
 			if _, err := repository.DeleteRepository(item.URL); err != nil {
-				log.Error("Error deleting repository %s: %v", item.URL, err)
+				log.Errorf("Error deleting repository %s: %v", item.URL, err)
 			}
 
 			nextRepo, err := repository.GetRepository(1, false, "ASC", "publication_queue", textLanguage)
 			if err != nil {
-				log.Error("Error getting next repository for %s API: %v", apiName, err)
+				log.Errorf("Error getting next repository for %s API: %v", apiName, err)
 				failedAPIs = append(failedAPIs, apiName)
 				errorMessages = append(errorMessages, fmt.Sprintf("%s API error: failed to get next repository: %v", apiName, err))
 				itemAvailable = false
@@ -222,7 +222,7 @@ func MessageJob(s *gocron.Scheduler, store store.StoreInterface) {
 
 	if len(successfulAPIs) > 0 && updatedURL != "" {
 		if _, err := repository.UpdateRepositoryPosted(updatedURL, true); err != nil {
-			log.Error("Error updating repository posted status: %v", err)
+			log.Errorf("Error updating repository posted status: %v", err)
 			status = 0
 			logMessage = fmt.Sprintf("Error updating repository posted status: %v", err)
 			return

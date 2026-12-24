@@ -114,7 +114,7 @@ func getContentAlchemistTimeout() time.Duration {
 
 	timeoutSeconds, err := strconv.Atoi(timeoutStr)
 	if err != nil {
-		log.Error("Invalid CONTENT_ALCHEMIST_TIMEOUT value: %s, using default 300 seconds", timeoutStr)
+		log.Errorf("Invalid CONTENT_ALCHEMIST_TIMEOUT value: %s, using default 300 seconds", timeoutStr)
 		return 5 * time.Minute
 	}
 
@@ -131,16 +131,16 @@ func CollectJob(s *gocron.Scheduler, store store.StoreInterface) {
 
 		if r := recover(); r != nil {
 			panicMessage := fmt.Sprintf("Panic occurred: %v. %s", r, logMessage)
-			log.Error("Collect job panic: %v", r)
+			log.Errorf("Collect job panic: %v", r)
 			if err := store.LogCronExecution("collect", 0, panicMessage); err != nil {
-				log.Error("Failed to log panic execution: %v", err)
+				log.Errorf("Failed to log panic execution: %v", err)
 			}
 			notification.NotifyCronResult("collect", 0, panicMessage)
 			panic(r)
 		}
 
 		if err := store.LogCronExecution("collect", status, logMessage); err != nil {
-			log.Error("Failed to log cron execution: %v", err)
+			log.Errorf("Failed to log cron execution: %v", err)
 		}
 		// Only alert via Pushover when the collect job genuinely failed
 		// (status 0). A "partial" result just means some repos were skipped or
@@ -154,7 +154,7 @@ func CollectJob(s *gocron.Scheduler, store store.StoreInterface) {
 
 	settings, err := store.GetCollectSettings()
 	if err != nil {
-		log.Error("Error getting collect settings: %v", err)
+		log.Errorf("Error getting collect settings: %v", err)
 		status = 0
 		logMessage = fmt.Sprintf("Error getting collect settings: %v", err)
 		return
@@ -162,7 +162,7 @@ func CollectJob(s *gocron.Scheduler, store store.StoreInterface) {
 
 	promptSettings, err := store.GetPromptSettings()
 	if err != nil {
-		log.Error("Error getting prompt settings: %v", err)
+		log.Errorf("Error getting prompt settings: %v", err)
 		status = 0
 		logMessage = fmt.Sprintf("Error getting prompt settings: %v", err)
 		return
@@ -172,7 +172,7 @@ func CollectJob(s *gocron.Scheduler, store store.StoreInterface) {
 
 	jsonData, err := json.Marshal(payload)
 	if err != nil {
-		log.Error("Error marshaling request: %v", err)
+		log.Errorf("Error marshaling request: %v", err)
 		status = 0
 		logMessage = fmt.Sprintf("Error marshaling request: %v", err)
 		return
@@ -180,7 +180,7 @@ func CollectJob(s *gocron.Scheduler, store store.StoreInterface) {
 
 	req, err := http.NewRequest("POST", os.Getenv("CONTENT_ALCHEMIST_URL")+"/think-root/api/auto-generate/", bytes.NewBuffer(jsonData))
 	if err != nil {
-		log.Error("Error creating request: %v", err)
+		log.Errorf("Error creating request: %v", err)
 		status = 0
 		logMessage = fmt.Sprintf("Error creating request: %v", err)
 		return
@@ -199,7 +199,7 @@ func CollectJob(s *gocron.Scheduler, store store.StoreInterface) {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		log.Error("Error sending request: %v", err)
+		log.Errorf("Error sending request: %v", err)
 		status = 0
 		logMessage = fmt.Sprintf("Error sending request: %v", err)
 		return
@@ -207,7 +207,7 @@ func CollectJob(s *gocron.Scheduler, store store.StoreInterface) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		log.Error("API returned HTTP error: %d %s", resp.StatusCode, resp.Status)
+		log.Errorf("API returned HTTP error: %d %s", resp.StatusCode, resp.Status)
 		status = 0
 		logMessage = fmt.Sprintf("API returned HTTP error: %d %s", resp.StatusCode, resp.Status)
 		return
@@ -215,7 +215,7 @@ func CollectJob(s *gocron.Scheduler, store store.StoreInterface) {
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		log.Error("Error reading response: %v", err)
+		log.Errorf("Error reading response: %v", err)
 		status = 0
 		logMessage = fmt.Sprintf("Error reading response: %v", err)
 		return
@@ -225,7 +225,7 @@ func CollectJob(s *gocron.Scheduler, store store.StoreInterface) {
 
 	var response generateResponse
 	if err := json.Unmarshal(body, &response); err != nil {
-		log.Error("Error unmarshaling response: %v", err)
+		log.Errorf("Error unmarshaling response: %v", err)
 		status = 0
 		logMessage = fmt.Sprintf("Error unmarshaling response: %v. Response body: %s", err, string(body))
 		return
@@ -254,7 +254,7 @@ func CollectJob(s *gocron.Scheduler, store store.StoreInterface) {
 			logMessage += fmt.Sprintf(". Error: %s", response.ErrorMessage)
 		}
 	case "error":
-		log.Error("API returned error status: %s", response.ErrorMessage)
+		log.Errorf("API returned error status: %s", response.ErrorMessage)
 		status = 0
 		if response.ErrorMessage != "" {
 			logMessage = fmt.Sprintf("API error: %s", response.ErrorMessage)
@@ -268,7 +268,7 @@ func CollectJob(s *gocron.Scheduler, store store.StoreInterface) {
 			logMessage += fmt.Sprintf(". Failed repositories: %s", failedRepos)
 		}
 	default:
-		log.Error("API returned unknown status: %s", response.Status)
+		log.Errorf("API returned unknown status: %s", response.Status)
 		status = 0
 		logMessage = fmt.Sprintf("API returned unknown status: %s", response.Status)
 		if response.ErrorMessage != "" {
