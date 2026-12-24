@@ -100,7 +100,7 @@ func publishItem(apiName string, endpoint api.APIEndpoint, item repository.Item,
 			if publicURL != "" {
 				req.JSONBody["image_url"] = fmt.Sprintf("%s/images/%s", publicURL, imageURLPath(imageName))
 			} else {
-				log.Error("PUBLIC_URL not set, cannot generate image_url for API %s", apiName)
+				log.Errorf("PUBLIC_URL not set, cannot generate image_url for API %s", apiName)
 			}
 		}
 	default:
