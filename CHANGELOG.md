@@ -1,3 +1,17 @@
+# [3.10.0](https://github.com/think-root/content-maestro/compare/v3.9.1...v3.10.0) (2026-12-24)
+
+
+### Bug Fixes
+
+* **logs:** format error messages instead of appending the values ([42a33cf](https://github.com/think-root/content-maestro/commit/42a33cf0c7bffa65cd8095de3d2f9e89dd032d64))
+* **server:** finish the running publication before stopping ([37f98c7](https://github.com/think-root/content-maestro/commit/37f98c79d408da3cc540edc60d097f12638366b3))
+
+
+### Features
+
+* **docker:** add a health check ([c8cf70c](https://github.com/think-root/content-maestro/commit/c8cf70c086d0291ca50b88a9e912eabaad887f3c))
+* **prompt:** add a reasoning effort setting ([f67fc87](https://github.com/think-root/content-maestro/commit/f67fc87517ead8244354a48bef6555949bb7eecd))
+
 ## [3.9.1](https://github.com/think-root/content-maestro/compare/v3.9.0...v3.9.1) (2026-09-08)
 
 
