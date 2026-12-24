@@ -4,21 +4,13 @@ on:
   pull_request:
     branches:
       - main
-  workflow_call:
-    outputs:
-      test-result:
-        description: "Test execution result"
-        value: ${{ jobs.test.outputs.result }}
 
 jobs:
   test:
     name: Run Go Tests
     runs-on: ubuntu-latest
-    outputs:
-      result: ${{ steps.test-step.outputs.result }}
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -33,7 +25,4 @@ jobs:
         run: go mod tidy
 
       - name: Run tests
-        id: test-step
-        run: |
-          go test -v -race ./...
-          echo "result=success" >> $GITHUB_OUTPUT
+        run: go test -v -race ./...
